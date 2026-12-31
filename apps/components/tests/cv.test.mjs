@@ -163,3 +163,38 @@ test('asterisk-only contact fields produce a valid CV', () => {
 `;
   assert.deepEqual(validateCvMarkdown(md), { isValid: true, errors: [] });
 });
+
+test('intro paragraphs under ### and #### are kept, in order, and round-trip', () => {
+  const md = `# Jane Doe
+- title: Engineer
+- email: jane@example.com
+## Experience
+### Acme Corp | 2019–2024
+Acme makes everything.
+#### Senior Engineer | 2022–2024
+Ran the platform team.
+- Led the migration.
+- Hired four people.
+#### Engineer | 2019–2022
+Worked on the API.
+- Built the API.
+Closing note.
+## Summary
+Paragraph first.
+- Then a bullet.
+`;
+  const cv = markdownToCv(md);
+  assert.deepEqual(cv.sections[0].items, [
+    { primary: 'Acme Corp', primaryRight: '2019–2024', details: ['Acme makes everything.'], break: false, plain: true },
+    { secondary: 'Senior Engineer', secondaryRight: '2022–2024', details: ['Ran the platform team.'], plain: true },
+    { details: ['Led the migration.', 'Hired four people.'] },
+    { secondary: 'Engineer', secondaryRight: '2019–2022', details: ['Worked on the API.'], plain: true },
+    { details: ['Built the API.'] },
+    { details: ['Closing note.'], plain: true },
+  ]);
+  assert.deepEqual(cv.sections[1].items, [
+    { details: ['Paragraph first.'], plain: true },
+    { details: ['Then a bullet.'] },
+  ]);
+  assert.deepEqual(markdownToCv(cvToMarkdown(cv)), cv);
+});

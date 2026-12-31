@@ -129,9 +129,10 @@ export function markdownToCv(markdown: string): CvData {
 
     if (line.startsWith('#### ') && currentItem) {
       const [secondary, secondaryRight] = line.replace('#### ', '').split(' | ');
-      if (currentItem.secondary !== undefined && currentSection) {
-        // A further #### under the same ###: start a new item without a primary,
-        // so earlier roles aren't overwritten and the company header isn't repeated.
+      if ((currentItem.secondary !== undefined || currentItem.details.length) && currentSection) {
+        // A further #### under the same ###, or a #### after intro text: start a new
+        // item without a primary, so earlier roles aren't overwritten, the company
+        // header isn't repeated and the intro stays above the role.
         currentItem = { details: [] };
         currentSection.items.push(currentItem);
       }
@@ -140,26 +141,26 @@ export function markdownToCv(markdown: string): CvData {
       continue;
     }
 
-    if (isBullet(line) && currentItem) {
+    if (isBullet(line) && currentItem && currentSection) {
+      if (currentItem.plain) {
+        // Bullets after a paragraph get their own item, so they keep their markers.
+        currentItem = { details: [] };
+        currentSection.items.push(currentItem);
+      }
       currentItem.details.push(bulletText(line));
       continue;
     }
 
-    // Plain paragraph support: a non-heading, non-bullet line right after
-    // `##` (no item yet) becomes a paragraph item rendered without bullets.
-    if (currentSection && !currentItem) {
-      currentItem = {
-        details: [line],
-        plain: true
-      };
-      currentSection.items.push(currentItem);
-      continue;
-    }
-
-    // Consecutive plain lines join the current paragraph item.
-    if (currentItem?.plain) {
+    // Any other line is paragraph text, rendered without bullets. It joins the
+    // current paragraph, or sits directly under a ### / #### heading; otherwise
+    // (straight after ##, or after bullets) it starts an item of its own.
+    if (currentSection) {
+      if (!currentItem || (!currentItem.plain && currentItem.details.length)) {
+        currentItem = { details: [] };
+        currentSection.items.push(currentItem);
+      }
+      currentItem.plain = true;
       currentItem.details.push(line);
-      continue;
     }
   }
 
