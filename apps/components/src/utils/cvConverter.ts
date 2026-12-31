@@ -128,7 +128,10 @@ export function markdownToCv(markdown: string): CvData {
     }
 
     if (line.startsWith('#### ') && currentItem) {
-      const [secondary, secondaryRight] = line.replace('#### ', '').split(' | ');
+      const headerLine = line.replace('#### ', '');
+      const hasBreak = headerLine.endsWith('\\break');
+      const cleanHeader = hasBreak ? headerLine.slice(0, -6).trim() : headerLine;
+      const [secondary, secondaryRight] = cleanHeader.split(' | ');
       if ((currentItem.secondary !== undefined || currentItem.details.length) && currentSection) {
         // A further #### under the same ###, or a #### after intro text: start a new
         // item without a primary, so earlier roles aren't overwritten, the company
@@ -138,6 +141,9 @@ export function markdownToCv(markdown: string): CvData {
       }
       currentItem.secondary = secondary;
       currentItem.secondaryRight = secondaryRight;
+      // Directly under its ###, the role shares the company's item, so the break
+      // moves both to the new page rather than stranding the company header.
+      if (hasBreak) currentItem.break = true;
       continue;
     }
 
@@ -204,7 +210,7 @@ export function cvToMarkdown(cv?: CvData): string {
         markdown += header;
       }
       if (item.secondary) {
-        markdown += `#### ${item.secondary}${item.secondaryRight ? ` | ${item.secondaryRight}` : ''}\n`;
+        markdown += `#### ${item.secondary}${item.secondaryRight ? ` | ${item.secondaryRight}` : ''}${item.break && !item.primary ? ' \\break' : ''}\n`;
       }
       
       item.details.forEach(detail => {

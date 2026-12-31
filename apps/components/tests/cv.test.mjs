@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { renderToBuffer } from '@react-pdf/renderer';
 import { markdownToCv, cvToMarkdown, validateCvMarkdown, pdfFontSize, contactUrl, CvDocument, splitCjkWord, cjkHyphenation } from '../dist/index.es.js';
 
 const markdown = `---
@@ -197,4 +198,48 @@ Paragraph first.
     { details: ['Then a bullet.'] },
   ]);
   assert.deepEqual(markdownToCv(cvToMarkdown(cv)), cv);
+});
+
+test('\\break works on #### headings and round-trips', () => {
+  const md = `# Jane Doe
+- title: Engineer
+- email: jane@example.com
+## Experience
+### Acme Corp | Remote
+Acme makes everything.
+#### Senior Engineer | 2022–2024 \\break
+- Led the migration.
+#### Engineer \\break
+- Built the API.
+#### Intern | 2018
+- Fixed bugs.
+### Other Co
+#### Contractor | 2017 \\break
+- Shipped it.
+`;
+  const cv = markdownToCv(md);
+  const { items } = cv.sections[0];
+  assert.deepEqual(items.map(item => Boolean(item.break)), [false, true, true, false, true]);
+  assert.equal(items[1].secondary, 'Senior Engineer');
+  assert.equal(items[1].secondaryRight, '2022–2024');
+  assert.equal(items[2].secondary, 'Engineer');
+  // The first role shares the company's item, so both move to the new page.
+  assert.equal(items[4].primary, 'Other Co');
+  assert.equal(items[4].secondaryRight, '2017');
+  assert.deepEqual(markdownToCv(cvToMarkdown(cv)), cv);
+});
+
+test('\\break on ## / ### / #### starts a new PDF page, even in short sections', async () => {
+  const pages = async body => {
+    const cvData = markdownToCv(`# Jane Doe\n- title: Engineer\n- email: jane@example.com\n## Summary\nHello.\n${body}`);
+    const pdf = await renderToBuffer(CvDocument({ cvData }));
+    return pdf.toString('latin1').match(/\/Type \/Page\b/g).length;
+  };
+  assert.equal(await pages('## Experience\n### Acme\n#### A\n- a\n#### B\n- b\n'), 1);
+  assert.equal(await pages('## Experience \\break\n### Acme\n#### A\n- a\n'), 2);
+  assert.equal(await pages('## Experience\n### Acme\n- a\n### Other \\break\n- b\n'), 2);
+  assert.equal(await pages('## Experience\n### Acme\n#### A\n- a\n#### B | 2019 \\break\n- b\n'), 2);
+  assert.equal(await pages('## Experience\n### Acme\n#### A\n- a\n#### B \\break\n- b\n#### C \\break\n- c\n'), 3);
+  // Breaking before the first item takes the section title along: one break, not two.
+  assert.equal(await pages('## Experience \\break\n### Acme \\break\n- a\n'), 2);
 });

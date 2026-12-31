@@ -192,6 +192,14 @@ To force a page break before a section, add \break to the section title:
 ## CERTIFICATIONS \break
 ```
 
+`\break` also works at the end of `###` and `####` headings. On the first `####`
+directly under a `###`, the `###` heading moves to the new page with it. A break on
+the first item of a section also takes the section title along:
+
+```markdown
+#### Chief Identity Officer | 2007 - Present \break
+```
+
 For a complete example, check [apps/web/src/data/default.md](apps/web/src/data/default.md).
 
 ## License
