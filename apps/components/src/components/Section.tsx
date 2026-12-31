@@ -1,5 +1,5 @@
 import { View, Text, Link, StyleSheet } from '@react-pdf/renderer';
-import { CvSection as CvSectionType } from '@/types';
+import { CvItem, CvSection as CvSectionType } from '@/types';
 import { cjkHyphenation } from '@/utils/cjkText';
 
 const MARKDOWN_LINK = /^\[([^\]]+)\]\(([^)]+)\)$/;
@@ -82,13 +82,25 @@ interface CvSectionProps {
   customFont?: boolean;
 }
 
+// React PDF only honours `break` reliably on direct children of the page, so a
+// section is split into one top-level View per page break. A break on the first
+// item belongs to the first group, which keeps the section title with it.
+function groupByBreak(items: CvItem[]): CvItem[][] {
+  const groups: CvItem[][] = [[]];
+  items.forEach((item, index) => {
+    if (item.break && index > 0) groups.push([]);
+    groups[groups.length - 1].push(item);
+  });
+  return groups;
+}
+
 export function Section({ section, scale = 1, customFont = false }: CvSectionProps) {
-  return (
-    <View style={sectionStyles.section} break={section.break}>
-      <Text hyphenationCallback={cjkHyphenation(section.title)} style={[sectionStyles.sectionTitle, { fontSize: 14 * scale }, customFont ? {} : { fontFamily: 'Helvetica-Bold' }]}>{section.title}</Text>
+  return groupByBreak(section.items).map((items, groupIndex) => (
+    <View key={groupIndex} style={sectionStyles.section} break={Boolean(items[0]?.break || (groupIndex === 0 && section.break))}>
+      {groupIndex === 0 && <Text hyphenationCallback={cjkHyphenation(section.title)} style={[sectionStyles.sectionTitle, { fontSize: 14 * scale }, customFont ? {} : { fontFamily: 'Helvetica-Bold' }]}>{section.title}</Text>}
       
-      {section.items.map((item, itemIndex) => (
-        <View key={itemIndex} style={sectionStyles.itemContainer} break={item.break}>
+      {items.map((item, itemIndex) => (
+        <View key={itemIndex} style={sectionStyles.itemContainer}>
           {(item.primary || item.primaryRight) && (
             <View style={sectionStyles.headerRow}>
               <Text hyphenationCallback={cjkHyphenation(item.primary || '')} style={[sectionStyles.primaryText, customFont ? {} : { fontFamily: 'Helvetica-Bold' }]}>{item.primary}</Text>
@@ -120,5 +132,5 @@ export function Section({ section, scale = 1, customFont = false }: CvSectionPro
         </View>
       ))}
     </View>
-  );
+  ));
 }
